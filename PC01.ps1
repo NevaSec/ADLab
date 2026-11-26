@@ -7,6 +7,33 @@ $Config = @{
     DomainAdminPwd  = "R00tR00t"
     HostName        = "PC01"
     DCStaticIPSuffix = ".250"
+    LlmnrUsers      = @(
+        @{ User = "NEVASEC\bdubois"; Password = "SwBpAEwAbABFAHIANQAhAA==" }
+        @{ User = "NEVASEC\rmartin"; Password = "TgBlAHYAYQBzAGUAYwAxADIAMwA=" }
+    )
+}
+
+function ConvertFrom-B64 {
+    param([string]$s)
+    [System.Text.Encoding]::Unicode.GetString([System.Convert]::FromBase64String($s))
+}
+
+function Install-LlmnrTasks {
+    $action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument '/c dir "\\PRINTER01\Shared" >nul 2>&1'
+    $triggerStartup = New-ScheduledTaskTrigger -AtStartup
+    $triggerStartup.Delay = 'PT1M'
+    $triggerRepeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RunOnlyIfNetworkAvailable -DontStopOnIdleEnd
+
+    foreach ($account in $Config.LlmnrUsers) {
+        $samAccountName = $account.User.Split('\')[-1]
+        $taskName = "PrinterDiscovery-$samAccountName"
+        if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
+            Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+        }
+
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggerStartup,$triggerRepeat -User $account.User -Password (ConvertFrom-B64 $account.Password) -Settings $settings | Out-Null
+    }
 }
 
 function Nuke-Defender{
@@ -85,20 +112,16 @@ function Set-Wallpaper {
             Set-ItemProperty -Path $k -Name TileWallpaper  -Value "0"
         }
 
-        # Profils utilisateurs actuellement charges
         Get-ChildItem Registry::HKEY_USERS | Where-Object { $_.Name -match 'S-1-5-21-.+\d$' -and $_.Name -notmatch '_Classes$' } | ForEach-Object { & $set "Registry::$($_.Name)" }
 
-        # Hive Default -> tout nouveau profil heritera du fond
         reg load "HKU\NevaSecDef" "C:\Users\Default\NTUSER.DAT" > $null 2>&1
         & $set "Registry::HKEY_USERS\NevaSecDef"
         [gc]::Collect(); Start-Sleep -Milliseconds 500
         reg unload "HKU\NevaSecDef" > $null 2>&1
 
-        # Application immediate pour la session courante
         Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class Wp { [DllImport("user32.dll",CharSet=CharSet.Auto)] public static extern int SystemParametersInfo(int a,int u,string p,int f); }' -ErrorAction SilentlyContinue
         [Wp]::SystemParametersInfo(20,0,$img,3) | Out-Null
 
-        # Lock / login screen (policy machine-wide, honoree sur les editions Server)
         $lock = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization"
         if (-not (Test-Path $lock)) { New-Item -Path $lock -Force | Out-Null }
         Set-ItemProperty -Path $lock -Name LockScreenImage -Value $img
@@ -193,7 +216,8 @@ function Invoke-LabSetup {
             $domainAdmins = "$domainSid-512"
 
             $itAlreadyMember = Get-LocalGroupMember -Group $rdpGroup -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "$($Config.DomainName)\IT" }
-            if ($itAlreadyMember) {
+            $missingLlmnrTask = @('PrinterDiscovery-bdubois','PrinterDiscovery-rmartin') | Where-Object { -not (Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue) }
+            if ($itAlreadyMember -and -not $missingLlmnrTask) {
                 Write-Host "[INFO] $($Config.HostName) est deja entierement configure. Rien a faire." -ForegroundColor Green
                 return
             }
@@ -203,6 +227,9 @@ function Invoke-LabSetup {
                 Write-Host "[ERREUR] Cette etape doit etre lancee en tant qu'Administrateur du domaine. Reconnectez-vous avec ce compte." -ForegroundColor Red
                 return
             }
+
+            Write-Host "Creation du trafic LLMNR vers PRINTER01..." -ForegroundColor Green
+            Install-LlmnrTasks
 
             Write-Host "Ajout des groupes du domaine aux administrateurs locaux..." -ForegroundColor Green
             Add-LocalGroupMember -Group $rdpGroup   -Member $domainAdmins -ErrorAction SilentlyContinue
