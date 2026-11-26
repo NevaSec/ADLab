@@ -202,20 +202,9 @@ function Add-ServerContent{
         return
     }
 
-    Write-Host("`n  [++] Installation ADCS")
-    Add-WindowsFeature -Name AD-Certificate -IncludeManagementTools -WarningAction SilentlyContinue | Out-Null
-
-    Add-WindowsFeature -Name Adcs-Cert-Authority -IncludeManagementTools -WarningAction SilentlyContinue | Out-Null
-
-    Install-AdcsCertificationAuthority -CAType EnterpriseRootCa -CryptoProviderName "RSA#Microsoft Software Key Storage Provider" -KeyLength 2048 -HashAlgorithmName SHA256 -ValidityPeriod Years -ValidityPeriodUnits 99 -WarningAction SilentlyContinue -Force | Out-Null
-
-    Install-WindowsFeature -Name ADCS-Web-Enrollment -IncludeManagementTools
-
-    Install-AdcsWebEnrollment -Force
-
+    # ADCS n'est plus installe sur le DC : le role, la CA et les templates sont desormais sur SRV01.
     Write-Host("`n  [++] Installation RSAT")
     Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0 -WarningAction SilentlyContinue | Out-Null
-    Add-WindowsFeature RSAT-ADCS,RSAT-ADCS-mgmt -WarningAction SilentlyContinue | Out-Null
     Add-WindowsFeature -Name "RSAT-AD-PowerShell" -IncludeAllSubFeature
 
     $base      = "DC=nevasec,DC=local"
@@ -239,11 +228,11 @@ function Add-ServerContent{
     $ouAdm  = "OU=Comptes administrateurs,$org"
     $ouDis  = "OU=Comptes desactives,$base"
 
-    foreach ($grp in "RH","Management","Consultants","Commercial","IT","Backup","Finance","Direction","Marketing","Helpdesk","DBA","Developpeurs","VPN-Users","Partage-Finance") {
+    foreach ($grp in "RH","Management","Consultants","Commercial","IT","Backup","Finance","Direction","Marketing","Helpdesk","DBA","Developpeurs","VPN-Users","Partage-Finance","Comptes-Service") {
         New-ADGroup -Name $grp -GroupScope Global -Path $ouGroupes
     }
 
-    Add-User -prenom "Richard"  -nom "Cuvillier"  -sam "rcuvillier"   -Path $ouMgmt -mdp "TgBlAHYAYQBzAGUAYwAxADIAMwA="
+    Add-User -prenom "Richard"  -nom "Martin"     -sam "rmartin"      -Path $ouMgmt -mdp "TgBlAHYAYQBzAGUAYwAxADIAMwA="
     New-ADUser -Name "svc-sql" -GivenName "svc" -Surname "sql" -SamAccountName "svc-sql" -Description "Service account SQL" -UserPrincipalName "svc-sql@nevasec.local" -Path $ouSvc -AccountPassword (ConvertTo-SecureString (ConvertFrom-B64 "cwBxAGwAMAB2ADMALQB1AA==") -AsPlainText -Force) -PasswordNeverExpires $true -PassThru | Enable-ADAccount -PassThru | Out-Null
     Add-User -prenom "Louise"   -nom "Chappuis"   -sam "lchappuis"    -Path $ouRH   -mdp "QQB6AGUAcgB0AHkAMQAyADMA"
     Add-User -prenom "Henri"    -nom "Walter"     -sam "hwalter"      -Path $ouCons -mdp "TgBlAHYAYQBzAGUAYwAqADkAOAA="
@@ -273,6 +262,7 @@ function Add-ServerContent{
     Add-User -prenom "Sofian"   -nom "Haddad"     -sam "shaddad"      -Path $ouMkt  -mdp "SwBwADkAIwBtAFgAMgB2AEwANwAhAGIAUQBlAA=="
     Add-User -prenom "Ludovic"  -nom "Michaux"    -sam "lmichaux"     -Path $ouMgmt -mdp "TgBlAHYAYQBzAGUAYwAyADAAMgA3AA=="
     New-ADUser -Name "svc-report" -GivenName "svc" -Surname "report" -SamAccountName "svc-report" -Description "Service account reporting" -UserPrincipalName "svc-report@nevasec.local" -Path $ouSvc -AccountPassword (ConvertTo-SecureString (ConvertFrom-B64 "UgBhAHAAcABvAHIAdABzAC0AMgAwADIANwA=") -AsPlainText -Force) -PasswordNeverExpires $true -PassThru | Enable-ADAccount | Out-Null
+    New-ADUser -Name "svc-cert" -GivenName "svc" -Surname "cert" -SamAccountName "svc-cert" -Description "Service account PKI / gestion des certificats (ADCS SRV01)" -UserPrincipalName "svc-cert@nevasec.local" -Path $ouSvc -AccountPassword (ConvertTo-SecureString (ConvertFrom-B64 "UABrAGkAQABDADMAcgB0AC0AMgAwADIANwAhAA==") -AsPlainText -Force) -PasswordNeverExpires $true -PassThru | Enable-ADAccount | Out-Null
     Add-User -prenom "Lydia"    -nom "Beaumont"   -sam "lbeaumont"    -Path $ouCons -mdp "VAAwAGsAaQAwAEgAMAB0ADMAbAA="
     Add-User -prenom "Nathalie" -nom "Perrin"     -sam "nperrin"      -Path $ouRH   -mdp "TgBhAHQAaABhAGwAaQBlADIAMAAyADcA"
     New-ADUser -Name "Guillaume Brazier" -GivenName "Guillaume" -Surname "Brazier" -SamAccountName "gbrazier" -Description "Desactive le 25/08/2026" -UserPrincipalName "gbrazier@nevasec.local" -Path $ouDis -AccountPassword (ConvertTo-SecureString (ConvertFrom-B64 "UwB1AG0AbQBlAHIAMgAwADIANwA=") -AsPlainText -Force) -PasswordNeverExpires $true -PassThru | Out-Null
@@ -292,7 +282,7 @@ function Add-ServerContent{
     Add-User -prenom "Julien"   -nom "Breton"     -sam "jbreton"      -Path $ouIT   -mdp "RABxADcAIQB6AFIAMgB3AFgAOQBtAEsAcABMAA=="
     Add-User -prenom "Pierre"   -nom "Sylvestre"  -sam "psylvestre"   -Path $ouCons -mdp "UABhAHMAcwB3AG8AcgBkADEAMgAzACEA"
 
-    Add-ADGroupMember -Identity "Management"   -Members rcuvillier,bdelacroix,mbaudet,lmichaux
+    Add-ADGroupMember -Identity "Management"   -Members rmartin,bdelacroix,mbaudet,lmichaux
     Add-ADGroupMember -Identity "RH"           -Members lchappuis,smeyer,fgirault,nperrin
     Add-ADGroupMember -Identity "Consultants"  -Members hwalter,bdubois,dleroux,pmesny,lbeaumont,achabert,dbrassard,lfournier,hdupuy,psylvestre,qfaure,maubry
     Add-ADGroupMember -Identity "Commercial"   -Members obossuet,jplantier,jschneider,lportier,ctoutain,plemoine
@@ -306,6 +296,7 @@ function Add-ServerContent{
     Add-ADGroupMember -Identity "VPN-Users"    -Members nbenali,egarnier,plemoine
     Add-ADGroupMember -Identity "Partage-Finance" -Members cmarchand,troussel
     Add-ADGroupMember -Identity "Backup"       -Members svc-backup
+    Add-ADGroupMember -Identity "Comptes-Service" -Members svc-sql,svc-backup,svc-web,svc-legacy,svc-report,svc-cert
     Add-ADGroupMember -Identity "Management"   -Members (Get-ADGroup "Direction")
     Add-ADGroupMember -Identity "$((Get-ADDomain).DomainSID.Value)-512" -Members adm-scormier,adm-mlaurens
 
@@ -319,6 +310,7 @@ function Add-ServerContent{
     Write-Host("`n  [++] Configuration gMSA")
     Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10)) -ErrorAction SilentlyContinue | Out-Null
     New-ADServiceAccount -Name "svc-gmsa" -DNSHostName "svc-gmsa.nevasec.local" -PrincipalsAllowedToRetrieveManagedPassword "Developpeurs" -Path $ouSvc -Enabled $true -WarningAction SilentlyContinue
+    Add-ADGroupMember -Identity "Comptes-Service" -Members svc-gmsa
 
     mkdir C:\Share
     $everyoneName = (New-Object System.Security.Principal.SecurityIdentifier("S-1-1-0")).Translate([System.Security.Principal.NTAccount]).Value
@@ -357,118 +349,7 @@ function Add-ServerContent{
 
     Write-Host("`n  [++] Configuration ACLs")
     Set-Delegations
-
-    Write-Host("`n  [++] Configuration ADCS template")
-    New-CertTemplate -DisplayName "VPNCert" -SourceTemplateCN "User"
-    New-CertTemplate -DisplayName "HelpdeskWorkstation" -SourceTemplateCN "User" -NameFlag 0 -FullControlGroup "Helpdesk"
-}
-
-function New-CertTemplate {
-    param(
-        [string]$DisplayName = "VPNCert",
-        [string]$SourceTemplateCN = "User",
-        [int]$NameFlag = 1,
-        [string]$FullControlGroup = ""
-    )
-
-    $ConfigNC = (Get-ADRootDSE).configurationNamingContext
-    $TemplatePath = "CN=Certificate Templates,CN=Public Key Services,CN=Services,$ConfigNC"
-
-    $Source = Get-ADObject -SearchBase $TemplatePath -Filter "cn -eq '$SourceTemplateCN'" -Properties *
-
-    if (-not $Source) {
-        Write-Host "    Template source introuvable: $SourceTemplateCN" -ForegroundColor Red
-        return
-    }
-
-    $OIDPath = "CN=OID,CN=Public Key Services,CN=Services,$ConfigNC"
-    $ExistingOIDs = Get-ADObject -SearchBase $OIDPath -Filter "objectClass -eq 'msPKI-Enterprise-Oid'" -Properties msPKI-Cert-Template-OID | Select-Object -First 1
-    if ($ExistingOIDs) {
-        $ForestOID = ($ExistingOIDs.'msPKI-Cert-Template-OID') -replace '\.\d+\.\d+$', ''
-    } else {
-        $ForestOID = "1.3.6.1.4.1.311.21.8"
-    }
-    $Part1 = Get-Random -Minimum 10000000 -Maximum 99999999
-    $Part2 = Get-Random -Minimum 10000000 -Maximum 99999999
-    $NewOID = "$ForestOID.$Part1.$Part2"
-    $OIDName = $DisplayName.Replace(' ','') + "-" + (Get-Random -Minimum 10000 -Maximum 99999)
-
-    New-ADObject -Path $OIDPath -Name $OIDName -Type "msPKI-Enterprise-Oid" -OtherAttributes @{
-        'displayName' = $DisplayName
-        'flags' = [System.Int32]1
-        'msPKI-Cert-Template-OID' = $NewOID
-    }
-
-    $pKIExpirationPeriod = [byte[]]$Source.pKIExpirationPeriod
-    $pKIOverlapPeriod = [byte[]]$Source.pKIOverlapPeriod
-    $pKIKeyUsage = [byte[]]$Source.pKIKeyUsage
-
-    $TemplateAttrs = @{
-        'displayName' = $DisplayName
-        'msPKI-Cert-Template-OID' = $NewOID
-        'flags' = [System.Int32]131649
-        'revision' = [System.Int32]100
-        'msPKI-Template-Schema-Version' = [System.Int32]2
-        'msPKI-Template-Minor-Revision' = [System.Int32]1
-        'msPKI-RA-Signature' = [System.Int32]0
-        'pKIMaxIssuingDepth' = [System.Int32]0
-        'pKIDefaultKeySpec' = [System.Int32]1
-        'msPKI-Enrollment-Flag' = [System.Int32]0
-        'msPKI-Private-Key-Flag' = [System.Int32]16842752
-        'msPKI-Minimal-Key-Size' = [System.Int32]2048
-        'msPKI-Certificate-Name-Flag' = [System.Int32]$NameFlag
-        'pKIExtendedKeyUsage' = @('1.3.6.1.5.5.7.3.2')
-        'msPKI-Certificate-Application-Policy' = @('1.3.6.1.5.5.7.3.2')
-        'pKICriticalExtensions' = @('2.5.29.15')
-        'pKIDefaultCSPs' = @('1,Microsoft RSA SChannel Cryptographic Provider')
-        'pKIExpirationPeriod' = $pKIExpirationPeriod
-        'pKIOverlapPeriod' = $pKIOverlapPeriod
-        'pKIKeyUsage' = $pKIKeyUsage
-    }
-
-    $TemplateCN = $DisplayName.Replace(' ','')
-    New-ADObject -Path $TemplatePath -Name $TemplateCN -Type pKICertificateTemplate -OtherAttributes $TemplateAttrs
-
-    Start-Sleep -Seconds 2
-
-    $TemplateObj = Get-ADObject -SearchBase $TemplatePath -Filter "cn -eq '$TemplateCN'"
-    if (-not $TemplateObj) {
-        Write-Host "    Erreur: template non cree" -ForegroundColor Red
-        return
-    }
-
-    $DomainUsersSID = (Get-ADGroup -Identity "$((Get-ADDomain).DomainSID.Value)-513").SID
-    $acl = Get-Acl "AD:$($TemplateObj.DistinguishedName)"
-
-    $EnrollGUID = [GUID]"0e10c968-78fb-11d2-90d4-00c04f79dc55"
-    $ace = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
-        $DomainUsersSID,
-        "ExtendedRight",
-        "Allow",
-        $EnrollGUID
-    )
-    $acl.AddAccessRule($ace)
-
-    $ace2 = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
-        $DomainUsersSID,
-        "GenericRead",
-        "Allow"
-    )
-    $acl.AddAccessRule($ace2)
-
-    if ($FullControlGroup) {
-        $CtrlSID = (Get-ADGroup -Identity $FullControlGroup).SID
-        $ace3 = New-Object System.DirectoryServices.ActiveDirectoryAccessRule($CtrlSID, "GenericAll", "Allow")
-        $acl.AddAccessRule($ace3)
-    }
-
-    Set-Acl "AD:$($TemplateObj.DistinguishedName)" $acl
-
-    $EnrollmentPath = "CN=Enrollment Services,CN=Public Key Services,CN=Services,$ConfigNC"
-    $CAs = Get-ADObject -SearchBase $EnrollmentPath -SearchScope OneLevel -Filter *
-    foreach ($CA in $CAs) {
-        Set-ADObject -Identity $CA.DistinguishedName -Add @{certificateTemplates=$TemplateCN}
-    }
+    # ADCS (CA + templates VPNCert/HelpdeskWorkstation) est desormais configure sur SRV01.
 }
 
 function Set-Delegations {
