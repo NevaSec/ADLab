@@ -128,20 +128,16 @@ function Set-Wallpaper{
             Set-ItemProperty -Path $k -Name TileWallpaper  -Value "0"
         }
 
-        # Profils utilisateurs actuellement charges
         Get-ChildItem Registry::HKEY_USERS | Where-Object { $_.Name -match 'S-1-5-21-.+\d$' -and $_.Name -notmatch '_Classes$' } | ForEach-Object { & $set "Registry::$($_.Name)" }
 
-        # Hive Default -> tout nouveau profil heritera du fond
         reg load "HKU\NevaSecDef" "C:\Users\Default\NTUSER.DAT" > $null 2>&1
         & $set "Registry::HKEY_USERS\NevaSecDef"
         [gc]::Collect(); Start-Sleep -Milliseconds 500
         reg unload "HKU\NevaSecDef" > $null 2>&1
 
-        # Application immediate pour la session courante
         Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class Wp { [DllImport("user32.dll",CharSet=CharSet.Auto)] public static extern int SystemParametersInfo(int a,int u,string p,int f); }' -ErrorAction SilentlyContinue
         [Wp]::SystemParametersInfo(20,0,$img,3) | Out-Null
 
-        # Lock / login screen (policy machine-wide, honoree sur les editions Server)
         $lock = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization"
         if (-not (Test-Path $lock)) { New-Item -Path $lock -Force | Out-Null }
         Set-ItemProperty -Path $lock -Name LockScreenImage -Value $img
@@ -202,7 +198,6 @@ function Add-ServerContent{
         return
     }
 
-    # ADCS n'est plus installe sur le DC : le role, la CA et les templates sont desormais sur SRV01.
     Write-Host("`n  [++] Installation RSAT")
     Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0 -WarningAction SilentlyContinue | Out-Null
     Add-WindowsFeature -Name "RSAT-AD-PowerShell" -IncludeAllSubFeature
@@ -349,7 +344,6 @@ function Add-ServerContent{
 
     Write-Host("`n  [++] Configuration ACLs")
     Set-Delegations
-    # ADCS (CA + templates VPNCert/HelpdeskWorkstation) est desormais configure sur SRV01.
 }
 
 function Set-Delegations {
