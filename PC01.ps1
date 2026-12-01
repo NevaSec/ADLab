@@ -24,7 +24,14 @@ function Install-LlmnrTasks {
     $triggerStartup.Delay = 'PT1M'
     $triggerRepeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RunOnlyIfNetworkAvailable -DontStopOnIdleEnd
-
+    $sids = $Config.LlmnrUsers | ForEach-Object { '*' + ([System.Security.Principal.NTAccount]$_.User).Translate([System.Security.Principal.SecurityIdentifier]).Value }
+    $inf = "$env:TEMP\ur.inf"; $db = "$env:TEMP\ur.sdb"
+    secedit /export /cfg $inf /areas USER_RIGHTS > $null 2>&1
+    $cur = (((Get-Content $inf | Where-Object { $_ -match '^SeBatchLogonRight' }) -split '=',2)[1] -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+    $all = @($cur) + $sids | Select-Object -Unique
+    "[Unicode]`r`nUnicode=yes`r`n[Version]`r`nsignature=`"`$CHICAGO`$`"`r`nRevision=1`r`n[Privilege Rights]`r`nSeBatchLogonRight = $($all -join ',')" | Set-Content $inf -Encoding Unicode
+    secedit /configure /db $db /cfg $inf /areas USER_RIGHTS > $null 2>&1
+    Remove-Item $inf,$db -Force -ErrorAction SilentlyContinue
     foreach ($account in $Config.LlmnrUsers) {
         $samAccountName = $account.User.Split('\')[-1]
         $taskName = "PrinterDiscovery-$samAccountName"
