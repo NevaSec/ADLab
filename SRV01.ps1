@@ -325,7 +325,6 @@ function Invoke-LabSetup {
             Disable-NetAdapterPowerManagement -Name "$NetAdapter"
             netsh interface ipv6 set dnsservers "$NetAdapter" dhcp
 
-            Write-Host "Enregistrement de la credential RDP (profil admin local)..." -ForegroundColor Yellow
             $rdpCredPwd = ConvertFrom-B64 $Config.RdpCredPwd
             cmdkey /generic:$($Config.RdpTarget) /user:$($Config.RdpCredUser) /pass:$rdpCredPwd | Out-Null
 
