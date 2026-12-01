@@ -305,7 +305,7 @@ function Add-ServerContent{
     Write-Host("`n  [++] Configuration gMSA")
     Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10)) -ErrorAction SilentlyContinue | Out-Null
     New-ADServiceAccount -Name "svc-gmsa" -DNSHostName "svc-gmsa.nevasec.local" -PrincipalsAllowedToRetrieveManagedPassword "Developpeurs" -Path $ouSvc -Enabled $true -WarningAction SilentlyContinue
-    Add-ADGroupMember -Identity "Comptes-Service" -Members svc-gmsa
+    Add-ADGroupMember -Identity "Comptes-Service" -Members (Get-ADServiceAccount "svc-gmsa")
 
     mkdir C:\Share
     $everyoneName = (New-Object System.Security.Principal.SecurityIdentifier("S-1-1-0")).Translate([System.Security.Principal.NTAccount]).Value
