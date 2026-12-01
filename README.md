@@ -50,10 +50,10 @@ Set-ExecutionPolicy Bypass -Scope Process -Force; $c = @{ '1' = 'DC01'; '2' = 'S
 9. Le serveur va de nouveau redémarrer. Cette fois il faut se connecter avec le compte `Administrateur` dans le domain `NEVASEC.LOCAL` et relancer le script une dernière fois en suivant les étapes 5 & 6.
 
 ### Setup de SRV01
-- Une fois le DC configuré, installer Windows sur SRV01.
+- Allumer la VM SRV01, installer Windows (choisir **Standard & "Expérience de bureau"**). Ceci peut être fait en parallèle des autres VM.
 - Pour le compte `Administrateur` choisir le mot de passe `Sysadmin123!`.
-- Une fois la session ouverte, installer les VM Tools / Guest Additions puis redémarrer.
-- Ouvrir PowerShell en admin
+- À la première ouverture de session, installer les VM Tools / Guest Additions puis redémarrer.
+- **Une fois le DC entièrement configuré (pas avant)** : ouvrir PowerShell en admin.
 - Utiliser la commande suivante et suivre les instructions (il se peut qu'il faille d'abord désactiver Windows Defender) :
 ```
 Set-ExecutionPolicy Bypass -Scope Process -Force; $c = @{ '1' = 'DC01'; '2' = 'SRV01'; '3' = 'PC01' }; $s = Read-Host "Machine a installer:`n1. Controleur de domaine (DC01)`n2. Serveur (SRV01)`n3. Client (PC01)`nEntrez votre choix (1/2/3):"; if ($c.ContainsKey($s)) { (iwr -useb ("https://raw.githubusercontent.com/NevaSec/ADLab/main/" + $c[$s] + ".ps1")) | iex; Invoke-LabSetup } else { Write-Host "Choix invalide." }
@@ -62,11 +62,10 @@ Set-ExecutionPolicy Bypass -Scope Process -Force; $c = @{ '1' = 'DC01'; '2' = 'S
 - Une fois que le serveur a de nouveau redémarré, se connecter avec le compte **Administrateur du domaine** et relancer une dernière fois le script.
 
 ### Setup de PC01
-- Une fois le DC configuré, installer Windows sur la VM PC01.
-- Choisir l'installation **Standard & "Expérience de bureau"** (comme pour SRV01).
+- Allumer la VM PC01, installer Windows (choisir **Standard & "Expérience de bureau"**). Ceci peut être fait en parallèle des autres VM.
 - Utiliser le mot de passe `Sysadmin123!` pour l'utilisateur `Administrateur`.
-- Une fois la session ouverte, installer les VM Tools / Guest Additions puis redémarrer.
-- Ouvrir PowerShell en admin.
+- À la première ouverture de session, installer les VM Tools / Guest Additions puis redémarrer.
+- **Une fois le DC entièrement configuré (pas avant)** : ouvrir PowerShell en admin.
 - Utiliser la commande suivante et suivre les instructions (il se peut qu'il faille d'abord désactiver Windows Defender) :
 ```
 Set-ExecutionPolicy Bypass -Scope Process -Force; $c = @{ '1' = 'DC01'; '2' = 'SRV01'; '3' = 'PC01' }; $s = Read-Host "Machine a installer:`n1. Controleur de domaine (DC01)`n2. Serveur (SRV01)`n3. Client (PC01)`nEntrez votre choix (1/2/3):"; if ($c.ContainsKey($s)) { (iwr -useb ("https://raw.githubusercontent.com/NevaSec/ADLab/main/" + $c[$s] + ".ps1")) | iex; Invoke-LabSetup } else { Write-Host "Choix invalide." }
