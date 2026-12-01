@@ -419,15 +419,13 @@ function Invoke-LabSetup {
             }
             Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggerStartup,$triggerRepeat -User $botUser -Password $botPassword -Settings $settings | Out-Null
 
-            Write-Host "Creation de l'utilisateur local $($Config.LocalAdminUser)..." -ForegroundColor Yellow
             New-LocalUser -Name $Config.LocalAdminUser -Password (ConvertTo-SecureString (ConvertFrom-B64 $Config.LocalAdminPwd) -AsPlainText -Force) -ErrorAction SilentlyContinue
-
-            Write-Host "Ajout des groupes du domaine aux administrateurs locaux..." -ForegroundColor Yellow
+            
             Add-LocalGroupMember -Group $rdpGroup   -Member $domainAdmins -ErrorAction SilentlyContinue
             Add-LocalGroupMember -Group $rdpGroup   -Member 'NEVASEC\IT' -ErrorAction SilentlyContinue
             Add-LocalGroupMember -Group $adminGroup -Member 'NEVASEC\IT' -ErrorAction SilentlyContinue
 
-            Write-Host "Configuration de la delegation sur l'objet ordinateur $($Config.HostName)..." -ForegroundColor Yellow
+            Write-Host "Configuration des delegations" -ForegroundColor Yellow
             $searcher = New-Object DirectoryServices.DirectorySearcher
             $searcher.Filter = "(sAMAccountName=$($Config.HostName)`$)"
             $de = $searcher.FindOne().GetDirectoryEntry()
@@ -438,7 +436,6 @@ function Invoke-LabSetup {
             Install-LabCertificateServices
             Grant-CAManageRights
 
-            Write-Host "Creation des partages Commun et DeploymentShare..." -ForegroundColor Yellow
             Install-LabFileShares
 
             New-Item -Path $setupMarker -ItemType File -Force | Out-Null
