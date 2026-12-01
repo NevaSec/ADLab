@@ -228,10 +228,8 @@ function Invoke-LabSetup {
                 return
             }
 
-            Write-Host "Creation du trafic LLMNR vers PRINTER01..." -ForegroundColor Green
             Install-LlmnrTasks
-
-            Write-Host "Ajout des groupes du domaine aux administrateurs locaux..." -ForegroundColor Green
+            
             Add-LocalGroupMember -Group $rdpGroup   -Member $domainAdmins -ErrorAction SilentlyContinue
             Add-LocalGroupMember -Group $rdpGroup   -Member 'NEVASEC\IT' -ErrorAction SilentlyContinue
             Add-LocalGroupMember -Group $adminGroup -Member 'NEVASEC\IT' -ErrorAction SilentlyContinue
