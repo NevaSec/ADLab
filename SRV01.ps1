@@ -348,7 +348,9 @@ function Invoke-LabSetup {
 
         try {
             Set-NetFirewallProfile -Profile Domain, Public, Private -Enabled False | Out-Null
-
+            Set-SmbServerConfiguration -RequireSecuritySignature $false -Force
+            Set-SmbClientConfiguration -RequireSecuritySignature $false -Force
+            
             $password = $Config.DomainAdminPwd | ConvertTo-SecureString -asPlainText -Force
             $username = "$($Config.DomainName)\$($Config.DomainAdminUser)"
             $credential = New-Object System.Management.Automation.PSCredential($username, $password)
