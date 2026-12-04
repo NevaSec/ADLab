@@ -101,6 +101,8 @@ function Nuke-Defender{
 
     reg add "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters" /v "RequireSecuritySignature" /t REG_DWORD /d "0" /f > $null
     reg add "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters" /v "requiresecuritysignature" /t REG_DWORD /d "0" /f > $null
+    Set-SmbServerConfiguration -RequireSecuritySignature $false -Force
+    Set-SmbClientConfiguration -RequireSecuritySignature $false -Force
 }
 
 function Set-Wallpaper {
